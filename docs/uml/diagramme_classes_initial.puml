@@ -1,0 +1,48 @@
+@startuml
+' Diagramme de classes du code fourni
+
+ class Cours { 
+    +sigle : String
+    +titre : String
+    +description : String
+    +nbCredits : Number
+ }
+ class Enseignant {
+    +codeEnseignant : String
+    +nom : String
+    +prenom : String
+ }
+ class Etudiant {
+    +codePermanent : String
+    +nom : String
+    +prenom : String
+    +codeProgramme : Number
+    +statut : int
+ }
+ class GroupeCours { 
+    +cours : Cours
+    +enseignant : Enseignant
+    +session : Session 
+    +maxInscriptions : Number
+    +local : String
+ }
+ class Inscription { 
+    +etudiant : Etudiant
+    +groupeCours : GroupeCours
+    +dateInscription : LocalDate
+    +dateAbandon : LocalDate
+    +note : Number
+ }
+ class Session { 
+    +codeSession : Number
+    +dateDebut : LocalDate
+    +dateFin : LocalDate
+ }
+
+Cours "1" o-- "*" GroupeCours
+Enseignant "1" o-- "*" GroupeCours
+Session "1" o-- "*" GroupeCours
+Etudiant "1" o-- "*" Inscription
+GroupeCours "1" o-- "*" Inscription
+ 
+@enduml

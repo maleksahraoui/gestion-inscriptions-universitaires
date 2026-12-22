@@ -1,0 +1,227 @@
+@startuml diagramme_classes_v1
+' ============================================================
+'  Conception améliorée SANS les nouvelles fonctionnalités (v1)
+'  Corrige les lacunes du code fourni. La v2 ajoute F1-F5
+'  et la facturation par-dessus cette conception.
+' ============================================================
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 40
+skinparam ranksep 60
+hide empty members
+
+' ------------------------------------------------------------
+package "domain" {
+
+    class Programme {
+        - code : int
+        - nom : String
+        - cours : List<Cours>
+        + Programme(code : int, nom : String)
+        + getCode() : int
+        + getNom() : String
+        + ajouterCours(c : Cours) : void
+        + offreCours(c : Cours) : boolean
+        + getCours() : List<Cours>
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+
+    class Etudiant {
+        - codePermanent : String
+        - nom : String
+        - prenom : String
+        - programme : Programme
+        - statut : StatutEtudiant
+        + Etudiant(codePermanent, nom, prenom, programme, statut)
+        + getCodePermanent() : String
+        + getProgramme() : Programme
+        + getStatut() : StatutEtudiant
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+
+
+    enum StatutEtudiant {
+        QUEBEC
+        CANADA_HORS_QUEBEC
+        INTERNATIONAL
+    }
+
+    class Enseignant {
+        - codeEnseignant : String
+        - nom : String
+        - prenom : String
+        + getCodeEnseignant() : String
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+
+    class Cours {
+        - sigle : String
+        - titre : String
+        - description : String
+        - nbCredits : int
+        + getSigle() : String
+        + getNbCredits() : int
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+
+    enum TypeSession {
+        HIVER
+        ETE
+        AUTOMNE
+        + {static} depuisChiffre(c : int) : TypeSession
+    }
+
+    class Session {
+        - codeSession : int
+        - dateDebut : LocalDate
+        - dateFin : LocalDate
+        + getCodeSession() : int
+        + getAnnee() : int
+        + getType() : TypeSession
+        + contient(date : LocalDate) : boolean
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+    note right of Session
+      codeSession = AAAAS (ex. 20263)
+      S : 1 = hiver, 2 = été, 3 = automne
+    end note
+
+
+    class GroupeCours {
+        - cours : Cours
+        - enseignant : Enseignant
+        - session : Session
+        - maxInscriptions : int
+        - local : String
+        + getCours() : Cours
+        + getSession() : Session
+        + getMaxInscriptions() : int
+        + getIdentifiant() : String
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+
+    class Inscription {
+        - etudiant : Etudiant
+        - groupeCours : GroupeCours
+        - dateInscription : LocalDate
+        - dateAbandon : LocalDate
+        - note : Double
+        + getEtudiant() : Etudiant
+        + getGroupeCours() : GroupeCours
+        + getDateAbandon() : Optional<LocalDate>
+        + getNote() : Optional<Double>
+        + abandonner(date : LocalDate) : void
+        + attribuerNote(note : double) : void
+        + estActive() : boolean
+        + getSession() : Session
+        + getNbCredits() : int
+        + getIdentifiant() : String
+    }
+
+
+    class RegleInscriptionException <<exception>> {
+        + RegleInscriptionException(message : String)
+    }
+}
+
+' ------------------------------------------------------------
+package "depot" {
+
+    interface "Depot<T, K>" as Depot {
+        + ajouter(entite : T) : void
+        + trouver(cle : K) : Optional<T>
+        + lister() : List<T>
+        + supprimer(cle : K) : boolean
+    }
+
+    class "DepotEnMemoire<T, K>" as DepotEnMemoire {
+        - entites : Map<K, T>
+        - extracteurCle : Function<T, K>
+        + DepotEnMemoire(extracteurCle : Function<T, K>)
+    }
+    note bottom of DepotEnMemoire
+      Une seule implémentation générique
+      remplace les 6 *ServiceImpl copiés-collés
+      (lacune 5 : duplication).
+    end note
+}
+
+' ------------------------------------------------------------
+package "service" {
+
+    interface SessionService {
+        + getSessionCourante() : Session
+    }
+
+    class SessionServiceImpl {
+        - depot : Depot<Session, Integer>
+        - horloge : Clock
+    }
+    note bottom of SessionServiceImpl
+      Clock injecté : les tests fixent
+      la « date du jour » (session en cours).
+    end note
+
+    interface InscriptionService {
+        + inscrire(e : Etudiant, gc : GroupeCours) : Inscription
+        + abandonner(i : Inscription, date : LocalDate) : void
+        + getInscriptions(e : Etudiant, s : Session) : List<Inscription>
+        + getInscriptions(gc : GroupeCours) : List<Inscription>
+    }
+
+    class InscriptionServiceImpl {
+        - {static} MAX_COURS_PAR_SESSION : int = 4
+        - inscriptions : Depot<Inscription, String>
+        - groupesCours : Depot<GroupeCours, String>
+        - sessionService : SessionService
+        - horloge : Clock
+        - verifierMaxCoursParSession(e : Etudiant, s : Session) : void
+        - verifierPlacesDisponibles(gc : GroupeCours) : void
+        - verifierCoursDuProgramme(e : Etudiant, gc : GroupeCours) : void
+    }
+
+    note bottom of InscriptionServiceImpl
+      inscrire() applique les règles : max 4 cours/session,
+      maxInscriptions du groupe, cours du programme.
+    end note
+
+
+
+
+}
+
+' ======================= Relations ==========================
+
+' --- domaine
+Programme "*" o-- "*" Cours : offre >
+Etudiant "*" --> "1" Programme : admis dans >
+Etudiant --> "1" StatutEtudiant
+Session ..> TypeSession
+GroupeCours "*" --> "1" Cours
+GroupeCours "*" --> "1" Enseignant
+GroupeCours "*" --> "1" Session
+Inscription "*" --> "1" Etudiant
+Inscription "*" --> "1" GroupeCours
+
+' --- dépôts
+DepotEnMemoire ..|> Depot
+
+' --- services
+SessionServiceImpl ..|> SessionService
+InscriptionServiceImpl ..|> InscriptionService
+
+SessionServiceImpl --> Depot
+InscriptionServiceImpl --> Depot
+InscriptionServiceImpl --> SessionService
+InscriptionServiceImpl ..> RegleInscriptionException : <<throws>>
+
+@enduml

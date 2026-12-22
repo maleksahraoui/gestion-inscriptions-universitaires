@@ -1,0 +1,297 @@
+@startuml diagramme_classes_v2
+' ============================================================
+'  Conception améliorée AVEC facturation (v2)
+'  Les éléments en orange (<<facturation>>) sont ceux ajoutés
+'  pour F4/F5. Retirez-les pour obtenir la conception v1.
+' ============================================================
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam class {
+    BackgroundColor<<facturation>> #FFE8CC
+    BorderColor<<facturation>> #D9822B
+}
+hide empty members
+
+' ------------------------------------------------------------
+package "domain" {
+
+    class Programme {
+        - code : int
+        - nom : String
+        - cours : List<Cours>
+        + Programme(code : int, nom : String)
+        + getCode() : int
+        + getNom() : String
+        + ajouterCours(c : Cours) : void
+        + offreCours(c : Cours) : boolean
+        + getCours() : List<Cours>
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+
+    class Etudiant {
+        - codePermanent : String
+        - nom : String
+        - prenom : String
+        - programme : Programme
+        - statut : StatutEtudiant
+        + Etudiant(codePermanent, nom, prenom, programme, statut)
+        + getCodePermanent() : String
+        + getProgramme() : Programme
+        + getStatut() : StatutEtudiant
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+
+    enum StatutEtudiant <<facturation>> {
+        QUEBEC
+        CANADA_HORS_QUEBEC
+        INTERNATIONAL
+        --
+        - tarifParCredit : BigDecimal
+        ' QUEBEC 100 $, CANADA_HORS_QUEBEC 300 $, INTERNATIONAL 900 $
+        + getTarifParCredit() : BigDecimal
+    }
+
+    class Enseignant {
+        - codeEnseignant : String
+        - nom : String
+        - prenom : String
+        + getCodeEnseignant() : String
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+
+    class Cours {
+        - sigle : String
+        - titre : String
+        - description : String
+        - nbCredits : int
+        + getSigle() : String
+        + getNbCredits() : int
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+
+    enum TypeSession {
+        HIVER
+        ETE
+        AUTOMNE
+        + {static} depuisChiffre(c : int) : TypeSession
+    }
+
+    class Session {
+        - codeSession : int
+        - dateDebut : LocalDate
+        - dateFin : LocalDate
+        + getCodeSession() : int
+        + getAnnee() : int
+        + getType() : TypeSession
+        + contient(date : LocalDate) : boolean
+        + getAnneeUniversitaire() : AnneeUniversitaire
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+    note right of Session
+      codeSession = AAAAS (ex. 20263)
+      S : 1 = hiver, 2 = été, 3 = automne
+    end note
+
+    class AnneeUniversitaire <<facturation>> {
+        - anneeDebut : int
+        + {static} de(s : Session) : AnneeUniversitaire
+        + toString() : String
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+
+    class GroupeCours {
+        - cours : Cours
+        - enseignant : Enseignant
+        - session : Session
+        - maxInscriptions : int
+        - local : String
+        + getCours() : Cours
+        + getSession() : Session
+        + getMaxInscriptions() : int
+        + getIdentifiant() : String
+        + equals(o : Object) : boolean
+        + hashCode() : int
+    }
+
+    class Inscription {
+        - etudiant : Etudiant
+        - groupeCours : GroupeCours
+        - dateInscription : LocalDate
+        - dateAbandon : LocalDate
+        - note : Double
+        + getEtudiant() : Etudiant
+        + getGroupeCours() : GroupeCours
+        + getDateAbandon() : Optional<LocalDate>
+        + getNote() : Optional<Double>
+        + abandonner(date : LocalDate) : void
+        + attribuerNote(note : double) : void
+        + estActive() : boolean
+        + getSession() : Session
+        + getNbCredits() : int
+        + getIdentifiant() : String
+    }
+
+    class Facture <<facturation>> {
+        + {static} MAX_INSCRIPTIONS : int = 4
+        - etudiant : Etudiant
+        - session : Session
+        - inscriptions : List<Inscription>
+        + getEtudiant() : Etudiant
+        + getSession() : Session
+        + getInscriptions() : List<Inscription>
+        + getMontantTotal(p : PolitiqueTarification) : BigDecimal
+    }
+
+    class RegleInscriptionException <<exception>> {
+        + RegleInscriptionException(message : String)
+    }
+}
+
+' ------------------------------------------------------------
+package "depot" {
+
+    interface "Depot<T, K>" as Depot {
+        + ajouter(entite : T) : void
+        + trouver(cle : K) : Optional<T>
+        + lister() : List<T>
+        + supprimer(cle : K) : boolean
+    }
+
+    class "DepotEnMemoire<T, K>" as DepotEnMemoire {
+        - entites : Map<K, T>
+        - extracteurCle : Function<T, K>
+        + DepotEnMemoire(extracteurCle : Function<T, K>)
+    }
+    note bottom of DepotEnMemoire
+      Une seule implémentation générique
+      remplace les 6 *ServiceImpl copiés-collés
+      (lacune 5 : duplication).
+    end note
+}
+
+' ------------------------------------------------------------
+package "service" {
+
+    interface SessionService {
+        + getSessionCourante() : Session
+        + getSessionsAnneeCourante() : List<Session>
+    }
+
+    class SessionServiceImpl {
+        - depot : Depot<Session, Integer>
+        - horloge : Clock
+    }
+    note bottom of SessionServiceImpl
+      Clock injecté : les tests fixent
+      la « date du jour » (session en cours).
+    end note
+
+    interface InscriptionService {
+        + inscrire(e : Etudiant, gc : GroupeCours) : Inscription
+        + abandonner(i : Inscription, date : LocalDate) : void
+        + getInscriptions(e : Etudiant, s : Session) : List<Inscription>
+        + getInscriptions(gc : GroupeCours) : List<Inscription>
+        + getInscriptionsActives(s : Session) : List<Inscription>
+        .. Fonctionnalités ..
+        + getCoursProgrammeSessionCourante(p : Programme) : List<Cours>
+        + compterInscritsSessionCourante(gc : GroupeCours) : int
+        + getProgrammePlusInscritsSessionCourante() : Optional<Programme>
+    }
+
+    class InscriptionServiceImpl {
+        - {static} MAX_COURS_PAR_SESSION : int = 4
+        - inscriptions : Depot<Inscription, String>
+        - groupesCours : Depot<GroupeCours, String>
+        - sessionService : SessionService
+        - horloge : Clock
+        - verifierMaxCoursParSession(e : Etudiant, s : Session) : void
+        - verifierPlacesDisponibles(gc : GroupeCours) : void
+        - verifierCoursDuProgramme(e : Etudiant, gc : GroupeCours) : void
+    }
+
+    note bottom of InscriptionServiceImpl
+      F1 getCoursProgrammeSessionCourante
+      F2 compterInscritsSessionCourante
+      F3 getProgrammePlusInscritsSessionCourante
+      inscrire() applique les règles : max 4 cours/session,
+      maxInscriptions du groupe, cours du programme.
+    end note
+
+    interface PolitiqueTarification <<facturation>> {
+        + calculerPrix(i : Inscription) : BigDecimal
+    }
+
+    class TarificationParCredit <<facturation>> {
+        + calculerPrix(i : Inscription) : BigDecimal
+    }
+    note bottom of TarificationParCredit
+      prix = nbCredits du cours
+           × statut.getTarifParCredit()
+    end note
+
+    interface FacturationService <<facturation>> {
+        + genererFactures(s : Session) : List<Facture>
+        .. Fonctionnalités ..
+        + calculerTotalCoursSessionCourante(c : Cours) : BigDecimal
+        + calculerTotalProgrammeAnneeCourante(p : Programme) : BigDecimal
+    }
+
+    class FacturationServiceImpl <<facturation>> {
+        - inscriptionService : InscriptionService
+        - sessionService : SessionService
+        - politique : PolitiqueTarification
+    }
+    note bottom of FacturationServiceImpl
+      F4 calculerTotalCoursSessionCourante
+      F5 calculerTotalProgrammeAnneeCourante
+    end note
+}
+
+' ======================= Relations ==========================
+
+' --- domaine
+Programme "*" o-- "*" Cours : offre >
+Etudiant "*" --> "1" Programme : admis dans >
+Etudiant --> "1" StatutEtudiant
+Session ..> TypeSession
+Session ..> AnneeUniversitaire : <<create>>
+GroupeCours "*" --> "1" Cours
+GroupeCours "*" --> "1" Enseignant
+GroupeCours "*" --> "1" Session
+Inscription "*" --> "1" Etudiant
+Inscription "*" --> "1" GroupeCours
+Facture "*" --> "1" Etudiant
+Facture "*" --> "1" Session
+Facture "1" o-- "1..4" Inscription : facture >
+
+' --- dépôts
+DepotEnMemoire ..|> Depot
+
+' --- services
+SessionServiceImpl ..|> SessionService
+InscriptionServiceImpl ..|> InscriptionService
+FacturationServiceImpl ..|> FacturationService
+TarificationParCredit ..|> PolitiqueTarification
+
+SessionServiceImpl --> Depot
+InscriptionServiceImpl --> Depot
+InscriptionServiceImpl --> SessionService
+InscriptionServiceImpl ..> RegleInscriptionException : <<throws>>
+FacturationServiceImpl --> InscriptionService
+FacturationServiceImpl --> SessionService
+FacturationServiceImpl --> PolitiqueTarification
+FacturationServiceImpl ..> Facture : <<create>>
+TarificationParCredit ..> StatutEtudiant
+
+@enduml

@@ -1,0 +1,81 @@
+@startuml sequence_f5
+' ============================================================
+'  F5 : Calculer le montant total facture, pour un programme donne
+'       et durant l'annee en cours (ex. 2026-2027), a tous les
+'       etudiants inscrits dans ce programme
+'  FacturationServiceImpl.calculerTotalProgrammeAnneeCourante(p)
+' ============================================================
+
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+
+actor Client
+participant ":FacturationServiceImpl" as FS
+participant ":SessionServiceImpl" as SS
+participant "depotSessions:Depot<Session, Integer>" as DS
+participant "s:Session" as S
+participant "AnneeUniversitaire" as AU
+participant ":InscriptionServiceImpl" as IS
+participant "f:Facture" as F
+participant "e:Etudiant" as E
+participant "politique:TarificationParCredit" as POL
+
+Client -> FS : calculerTotalProgrammeAnneeCourante(p)
+activate FS
+
+== Sessions de l'annee universitaire en cours ==
+FS -> SS : getSessionsAnneeCourante()
+activate SS
+SS -> SS : getSessionCourante()
+SS -> S : getAnneeUniversitaire()
+S -> AU : de(courante)
+AU --> S : annee (ex. 2026-2027)
+S --> SS : annee
+SS -> DS : lister()
+DS --> SS : sessions
+loop pour chaque session s
+    SS -> S : getAnneeUniversitaire()
+    S --> SS : anneeDeS
+    note right of SS : conservee si anneeDeS.equals(annee)
+end
+SS --> FS : sessionsAnnee (triees par code)
+deactivate SS
+
+== Factures de chaque session ==
+loop pour chaque session s de l'annee
+    FS -> FS : genererFactures(s)
+    activate FS
+    FS -> IS : getInscriptionsActives(s)
+    IS --> FS : inscriptions actives
+    loop pour chaque etudiant et ses inscriptions
+        create F
+        FS -> F : new Facture(etudiant, s, inscriptions)
+    end
+    deactivate FS
+
+    loop pour chaque facture f
+        FS -> F : getEtudiant()
+        F --> FS : e
+        FS -> E : getProgramme()
+        E --> FS : programme
+        opt programme.equals(p)
+            FS -> F : getMontantTotal(politique)
+            activate F
+            loop pour chaque inscription i de la facture
+                F -> POL : calculerPrix(i)
+                POL --> F : nbCredits x tarifParCredit
+            end
+            F --> FS : montant de la facture
+            deactivate F
+            FS -> FS : total += montant
+        end
+    end
+end
+
+FS --> Client : total (BigDecimal)
+deactivate FS
+
+@enduml

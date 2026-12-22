@@ -1,0 +1,49 @@
+@startuml patron_decorator
+' Patron Decorator
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype polyline
+hide empty members
+
+class Main <<Client>>
+
+interface InscriptionService <<Component>> {
+    + inscrire(e : Etudiant, gc : GroupeCours) : Inscription
+    + abandonner(i : Inscription, date : LocalDate)
+}
+
+class InscriptionServiceImpl <<ConcreteComponent>>
+
+abstract class DecorateurInscription <<Decorator>> {
+    - service : InscriptionService
+    + inscrire(e, gc) : Inscription
+    + abandonner(i, date)
+}
+
+class OuvertureInscriptions <<ConcreteDecorator>> {
+    - joursAvantDebut : int
+    - horloge : Clock
+    + inscrire(e, gc) : Inscription
+}
+
+class DateLimiteInscription <<ConcreteDecorator>> {
+    - joursApresDebut : int
+    - horloge : Clock
+    + inscrire(e, gc) : Inscription
+}
+
+class DateLimiteAbandon <<ConcreteDecorator>> {
+    - joursApresDebut : int
+    + abandonner(i, date)
+}
+
+Main --> InscriptionService
+InscriptionService <|.. InscriptionServiceImpl
+InscriptionService <|.. DecorateurInscription
+DecorateurInscription o--> InscriptionService : enveloppe
+DecorateurInscription <|-- OuvertureInscriptions
+DecorateurInscription <|-- DateLimiteInscription
+DecorateurInscription <|-- DateLimiteAbandon
+
+@enduml

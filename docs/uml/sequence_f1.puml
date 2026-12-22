@@ -1,0 +1,64 @@
+@startuml sequence_f1
+' ============================================================
+'  F1 : Recuperer la liste des cours enseignes dans un programme
+'       donne durant la session en cours
+'  InscriptionServiceImpl.getCoursProgrammeSessionCourante(p)
+' ============================================================
+
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+
+actor Client
+participant ":InscriptionServiceImpl" as IS
+participant ":SessionServiceImpl" as SS
+participant "horloge:Clock" as CLK
+participant "depotSessions:Depot<Session, Integer>" as DS
+participant "s:Session" as S
+participant "depotGroupes:Depot<GroupeCours, String>" as DG
+participant "gc:GroupeCours" as GC
+participant "p:Programme" as P
+
+Client -> IS : getCoursProgrammeSessionCourante(p)
+activate IS
+
+== Determiner la session en cours ==
+IS -> SS : getSessionCourante()
+activate SS
+SS -> CLK : LocalDate.now(horloge)
+CLK --> SS : aujourdhui
+SS -> DS : lister()
+DS --> SS : sessions
+loop pour chaque session s, jusqu'a la premiere trouvee
+    SS -> S : contient(aujourdhui)
+    S --> SS : boolean
+end
+alt aucune session ne contient aujourdhui
+    SS --> IS : IllegalStateException
+else session trouvee
+    SS --> IS : courante
+end
+deactivate SS
+
+== Filtrer les groupes-cours ==
+IS -> DG : lister()
+DG --> IS : groupes
+loop pour chaque gc dans groupes
+    IS -> GC : getSession()
+    GC --> IS : session
+    opt session.equals(courante)
+        IS -> GC : getCours()
+        GC --> IS : cours
+        IS -> P : offreCours(cours)
+        P --> IS : boolean
+        note right of IS : le cours est conserve\nsi offreCours est vrai
+    end
+end
+IS -> IS : distinct() puis tri par sigle
+
+IS --> Client : List<Cours>
+deactivate IS
+
+@enduml

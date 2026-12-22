@@ -1,0 +1,31 @@
+@startuml patron_state
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+class Inscription <<Context>> {
+    - etat : InscriptionState
+    - note : Double
+    + estActive() : boolean
+    + getDateAbandon() : Optional<LocalDate>
+    + abandonner(date : LocalDate) : void
+    + attribuerNote(note : double) : void
+}
+
+interface InscriptionState <<State>> {
+    + estActive() : boolean
+    + getDateAbandon() : Optional<LocalDate>
+    + abandonner(dateInscription : LocalDate, dateAbandon : LocalDate) : InscriptionState
+    + validerNote(note : double) : void
+}
+
+class InscriptionActiveState <<ConcreteState>>
+class InscriptionAbandonneeState <<ConcreteState>> {
+    - dateAbandon : LocalDate
+}
+
+Inscription --> "1" InscriptionState : état courant
+InscriptionState <|.. InscriptionActiveState
+InscriptionState <|.. InscriptionAbandonneeState
+InscriptionActiveState ..> InscriptionAbandonneeState : crée après un abandon valide
+@enduml

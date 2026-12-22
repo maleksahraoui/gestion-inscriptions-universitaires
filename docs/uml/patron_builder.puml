@@ -1,0 +1,51 @@
+@startuml patron_builder
+' Patron Builder
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype polyline
+hide empty members
+
+class Main <<Client>>
+
+class GroupeCoursBuilder <<Builder>> {
+    + {static} CAPACITE_PAR_DEFAUT : int = 30
+    - cours : Cours
+    - enseignant : Enseignant
+    - session : Session
+    - maxInscriptions : int = 30
+    - local : String
+    + cours(c : Cours) : GroupeCoursBuilder
+    + enseignant(e : Enseignant) : GroupeCoursBuilder
+    + session(s : Session) : GroupeCoursBuilder
+    + maxInscriptions(max : int) : GroupeCoursBuilder
+    + local(l : String) : GroupeCoursBuilder
+    + construire() : GroupeCours
+}
+note right of GroupeCoursBuilder
+  Chaque etape valide sa valeur
+  (max > 0, local non vide, non null).
+  construire() refuse un groupe incomplet
+  et nomme tous les elements manquants.
+end note
+
+class GroupeCours <<Product>> {
+    - cours : Cours
+    - enseignant : Enseignant
+    - session : Session
+    - maxInscriptions : int
+    - local : String
+    + getIdentifiant() : String
+}
+
+class Cours
+class Enseignant
+class Session
+
+Main ..> GroupeCoursBuilder : utilise
+GroupeCoursBuilder ..> GroupeCours : <<create>>
+GroupeCours --> "1" Cours
+GroupeCours --> "1" Enseignant
+GroupeCours --> "1" Session
+
+@enduml

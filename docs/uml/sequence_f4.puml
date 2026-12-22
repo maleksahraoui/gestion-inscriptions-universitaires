@@ -1,0 +1,75 @@
+@startuml sequence_f4
+' ============================================================
+'  F4 : Calculer le montant total facture, pour un cours donne et
+'       durant la session en cours, a tous les etudiants inscrits
+'  FacturationServiceImpl.calculerTotalCoursSessionCourante(c)
+' ============================================================
+
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+
+actor Client
+participant ":FacturationServiceImpl" as FS
+participant ":SessionServiceImpl" as SS
+participant ":InscriptionServiceImpl" as IS
+participant "f:Facture" as F
+participant "i:Inscription" as I
+participant "politique:TarificationParCredit" as POL
+participant "e:Etudiant" as E
+participant "statut:StatutEtudiant" as ST
+
+Client -> FS : calculerTotalCoursSessionCourante(c)
+activate FS
+
+FS -> SS : getSessionCourante()
+activate SS
+SS --> FS : courante
+deactivate SS
+
+== Generation des factures de la session ==
+FS -> FS : genererFactures(courante)
+activate FS
+FS -> IS : getInscriptionsActives(courante)
+activate IS
+IS --> FS : inscriptions actives
+deactivate IS
+FS -> FS : regrouper par etudiant
+loop pour chaque etudiant et ses inscriptions
+    create F
+    FS -> F : new Facture(etudiant, courante, inscriptions)
+    note right of F : valide 1 a 4 inscriptions\ndu meme etudiant et de la meme session
+end
+deactivate FS
+
+== Total pour le cours c ==
+loop pour chaque facture f
+    FS -> F : getInscriptions()
+    F --> FS : inscriptions
+    loop pour chaque inscription i
+        FS -> I : getGroupeCours().getCours()
+        I --> FS : cours
+        opt cours.equals(c)
+            FS -> POL : calculerPrix(i)
+            activate POL
+            POL -> I : getEtudiant()
+            I --> POL : e
+            POL -> E : getStatut()
+            E --> POL : statut
+            POL -> ST : getTarifParCredit()
+            ST --> POL : tarif
+            POL -> I : getNbCredits()
+            I --> POL : nbCredits
+            POL --> FS : tarif x nbCredits
+            deactivate POL
+            FS -> FS : total += prix
+        end
+    end
+end
+
+FS --> Client : total (BigDecimal)
+deactivate FS
+
+@enduml

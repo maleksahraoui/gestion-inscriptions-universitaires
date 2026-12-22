@@ -1,0 +1,66 @@
+@startuml patron_observer
+' Patron Observer
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype polyline
+hide empty members
+
+class Main <<Client>>
+
+interface InscriptionSujet <<Subject>> {
+    + ajouterObservateur(o : InscriptionObserver)
+    + retirerObservateur(o : InscriptionObserver)
+}
+
+interface InscriptionService {
+    + inscrire(e : Etudiant, gc : GroupeCours) : Inscription
+    + abandonner(i : Inscription, date : LocalDate)
+}
+
+class InscriptionServiceImpl <<ConcreteSubject>> {
+    - observateurs : List<InscriptionObserver>
+    + inscrire(e, gc) : Inscription
+    + abandonner(i, date)
+    + ajouterObservateur(o)
+    + retirerObservateur(o)
+}
+
+interface InscriptionObserver <<Observer>> {
+    + inscriptionCreee(i : Inscription)
+    + inscriptionAbandonnee(i : Inscription)
+}
+
+class JournalInscriptions <<ConcreteObserver>> {
+    - entrees : List<String>
+    + inscriptionCreee(i)
+    + inscriptionAbandonnee(i)
+    + getEntrees() : List<String>
+}
+
+class AvisPlaceLiberee <<ConcreteObserver>> {
+    - avis : List<String>
+    + inscriptionCreee(i)
+    + inscriptionAbandonnee(i)
+    + getAvis() : List<String>
+}
+
+class Inscription
+
+InscriptionSujet <|.. InscriptionServiceImpl
+InscriptionService <|.. InscriptionServiceImpl
+InscriptionServiceImpl o--> "0..*" InscriptionObserver : avertit
+InscriptionObserver <|.. JournalInscriptions
+InscriptionObserver <|.. AvisPlaceLiberee
+InscriptionObserver ..> Inscription : recoit
+Main --> InscriptionServiceImpl : abonne
+Main ..> JournalInscriptions : cree
+Main ..> AvisPlaceLiberee : cree
+
+note bottom of InscriptionServiceImpl
+  apres un succes :
+  for (o : observateurs)
+      o.inscriptionCreee(inscription)
+end note
+
+@enduml

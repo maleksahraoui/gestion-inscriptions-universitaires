@@ -1,0 +1,66 @@
+@startuml sequence_f3
+' ============================================================
+'  F3 : Trouver le programme ayant le plus grand nombre
+'       d'inscriptions durant la session en cours
+'  InscriptionServiceImpl.getProgrammePlusInscritsSessionCourante()
+' ============================================================
+
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+
+actor Client
+participant ":InscriptionServiceImpl" as IS
+participant ":SessionServiceImpl" as SS
+participant "depotInscriptions:Depot<Inscription, String>" as DI
+participant "i:Inscription" as I
+participant "e:Etudiant" as E
+
+Client -> IS : getProgrammePlusInscritsSessionCourante()
+activate IS
+
+IS -> SS : getSessionCourante()
+activate SS
+SS --> IS : courante
+deactivate SS
+
+== Inscriptions actives de la session en cours ==
+IS -> IS : getInscriptionsActives(courante)
+activate IS
+IS -> DI : lister()
+DI --> IS : inscriptions
+loop pour chaque inscription i
+    IS -> I : getSession()
+    I --> IS : session
+    IS -> I : estActive()
+    I --> IS : boolean
+    note right of IS : conservee si session.equals(courante)\net estActive()
+end
+deactivate IS
+
+== Regroupement par programme ==
+loop pour chaque inscription active i
+    IS -> I : getEtudiant()
+    I --> IS : e
+    IS -> E : getProgramme()
+    E --> IS : programme
+    IS -> IS : compteur[programme]++
+end
+
+== Selection du maximum ==
+IS -> IS : max(compteur)
+note right of IS
+  critere 1 : plus grand nombre d'inscriptions
+  critere 2 (egalite) : plus petit code de programme
+end note
+
+alt aucune inscription active
+    IS --> Client : Optional.empty()
+else
+    IS --> Client : Optional<Programme>
+end
+deactivate IS
+
+@enduml

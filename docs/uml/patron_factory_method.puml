@@ -1,0 +1,68 @@
+@startuml patron_factory_method
+' Patron Factory Method
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype polyline
+hide empty members
+
+class Main <<Client>>
+
+abstract class FabriqueSession <<Creator>> {
+    + {static} ANNEE_MIN : int = 1000
+    + {static} ANNEE_MAX : int = 9999
+    + creerSession(annee : int) : Session {final}
+    # {abstract} fabriquer(annee : int) : Session
+    + {abstract} getType() : TypeSession
+    + {static} pour(type : TypeSession) : FabriqueSession
+    + {static} depuisCode(codeSession : int) : Session
+    # {static} code(annee : int, chiffre : int) : int
+}
+note right of FabriqueSession
+  creerSession valide l'annee, appelle
+  la methode de fabrication fabriquer(),
+  puis verifie le type de la session produite.
+  depuisCode(20263) : AAAA = 2026, S = 3
+  -> pour(AUTOMNE).creerSession(2026)
+end note
+
+class FabriqueSessionHiver <<ConcreteCreator>> {
+    + getType() : TypeSession
+    # fabriquer(annee : int) : Session
+}
+class FabriqueSessionEte <<ConcreteCreator>> {
+    + getType() : TypeSession
+    # fabriquer(annee : int) : Session
+}
+class FabriqueSessionAutomne <<ConcreteCreator>> {
+    + getType() : TypeSession
+    # fabriquer(annee : int) : Session
+}
+
+class Session <<Product>> {
+    - codeSession : int
+    - dateDebut : LocalDate
+    - dateFin : LocalDate
+    + getType() : TypeSession
+}
+
+enum TypeSession {
+    HIVER
+    ETE
+    AUTOMNE
+    + {static} depuisChiffre(c : int) : TypeSession
+}
+
+note bottom of FabriqueSessionHiver : AAAA1 : 6 janvier au 23 avril
+note bottom of FabriqueSessionEte : AAAA2 : 4 mai au 21 aout
+note bottom of FabriqueSessionAutomne : AAAA3 : 2 septembre au 21 decembre
+
+Main ..> FabriqueSession : depuisCode(20263)
+FabriqueSessionHiver --|> FabriqueSession
+FabriqueSessionEte --|> FabriqueSession
+FabriqueSessionAutomne --|> FabriqueSession
+FabriqueSession ..> Session : <<create>>
+FabriqueSession ..> TypeSession
+Session ..> TypeSession
+
+@enduml

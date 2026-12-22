@@ -1,0 +1,56 @@
+@startuml sequence_f2
+' ============================================================
+'  F2 : Calculer le nombre d'etudiants inscrits a un groupe-cours
+'       durant la session en cours
+'  InscriptionServiceImpl.compterInscritsSessionCourante(gc)
+' ============================================================
+
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+hide footbox
+autonumber
+
+actor Client
+participant ":InscriptionServiceImpl" as IS
+participant ":SessionServiceImpl" as SS
+participant "gc:GroupeCours" as GC
+participant "depotInscriptions:Depot<Inscription, String>" as DI
+participant "i:Inscription" as I
+
+Client -> IS : compterInscritsSessionCourante(gc)
+activate IS
+
+IS -> SS : getSessionCourante()
+activate SS
+note right of SS : meme logique que F1 :\nla session qui contient\nLocalDate.now(horloge)
+SS --> IS : courante
+deactivate SS
+
+IS -> GC : getSession()
+GC --> IS : session
+
+alt !session.equals(courante)
+    IS --> Client : 0
+else groupe de la session en cours
+    IS -> IS : getInscriptions(gc)
+    activate IS
+    IS -> DI : lister()
+    DI --> IS : inscriptions
+    loop pour chaque inscription i
+        IS -> I : getGroupeCours()
+        I --> IS : groupe
+        note right of IS : conservee si\ngroupe.equals(gc)
+    end
+    deactivate IS
+
+    loop pour chaque inscription i du groupe
+        IS -> I : estActive()
+        I --> IS : boolean
+        note right of IS : comptee seulement si active\n(dateAbandon == null)
+    end
+    IS --> Client : nombre d'inscriptions actives (int)
+end
+deactivate IS
+
+@enduml

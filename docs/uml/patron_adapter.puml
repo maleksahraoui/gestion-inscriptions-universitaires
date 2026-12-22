@@ -1,0 +1,43 @@
+@startuml patron_adapter
+' Patron Adapter
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype polyline
+hide empty members
+
+class InscriptionServiceImpl <<Client>>
+class FacturationServiceImpl <<Client>>
+
+interface SessionService <<Target>> {
+    + getSessionCourante() : Session
+    + getSessionsAnneeCourante() : List<Session>
+}
+
+class SessionServiceImpl
+
+class CalendrierRegistrariatAdapter <<Adapter>> {
+    - calendrier : CalendrierRegistrariat
+    - horloge : Clock
+    + getSessionCourante() : Session
+    + getSessionsAnneeCourante() : List<Session>
+    - convertir(trimestre : String) : Session
+}
+
+package "externe" {
+    class CalendrierRegistrariat <<Adaptee>> {
+        + publierTrimestre(trimestre : String, debut : String, fin : String)
+        + trimestreActif(date : String) : String
+        + debutTrimestre(trimestre : String) : String
+        + finTrimestre(trimestre : String) : String
+        + trimestresAnnee(anneeDebut : int) : List<String>
+    }
+}
+
+InscriptionServiceImpl --> SessionService
+FacturationServiceImpl --> SessionService
+SessionService <|.. SessionServiceImpl
+SessionService <|.. CalendrierRegistrariatAdapter
+CalendrierRegistrariatAdapter --> CalendrierRegistrariat : delegue
+
+@enduml
